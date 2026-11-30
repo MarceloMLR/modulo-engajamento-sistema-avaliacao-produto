@@ -1,11 +1,14 @@
 import type { ProductRepository } from "./product-repository";
+import { createSupabaseProductRepository } from "./supabase-product-repository";
+
+let repository: ProductRepository | undefined;
 
 /**
- * Returns the product repository used by pages and route handlers.
- *
- * FOUNDATION STUB: the home feature replaces this with the Supabase
- * implementation. Tests must inject their own repository instead.
+ * Returns the product repository used by pages and route handlers (Supabase,
+ * server-only). Tests must inject their own repository instead
+ * (see `in-memory-product-repository.ts`).
  */
 export function getProductRepository(): ProductRepository {
-  throw new Error("Not implemented: provided by the home feature");
+  repository ??= createSupabaseProductRepository();
+  return repository;
 }

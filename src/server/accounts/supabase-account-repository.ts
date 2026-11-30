@@ -44,5 +44,35 @@ export function createSupabaseAccountRepository(): AccountRepository {
       if (error.code === UNIQUE_VIOLATION) throw new EmailAlreadyInUseError();
       throw new Error(`Failed to create account: ${error.message}`);
     },
+
+    async findByEmail(email) {
+      const { data, error } = await getSupabaseClient()
+        .from("accounts")
+        .select("id, first_name, last_name, email, password, active")
+        .eq("email", email)
+        .maybeSingle<AccountRow>();
+
+      if (error) throw new Error(`Failed to find account: ${error.message}`);
+      if (!data) return null;
+
+      return {
+        id: data.id,
+        firstName: data.first_name,
+        lastName: data.last_name,
+        email: data.email,
+        passwordHash: data.password,
+        active: data.active,
+      };
+    },
   };
 }
+
+/** Columns of `public.accounts` read by the sign-in flow. */
+type AccountRow = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  password: string;
+  active: boolean;
+};

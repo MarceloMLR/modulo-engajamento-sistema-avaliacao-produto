@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { AccountRepository } from "@/server/accounts/account-repository";
 import { createInMemoryAccountRepository } from "@/server/accounts/in-memory-account-repository";
+import { createInMemoryProductFeedbackRepository } from "@/server/product-feedbacks/in-memory-product-feedback-repository";
 import { createApiHandler } from "./handler";
 
 const validBody = {
@@ -29,7 +30,10 @@ describe("POST /api/v1/sign-up", () => {
 
   beforeEach(() => {
     repository = createInMemoryAccountRepository();
-    handler = createApiHandler(() => ({ accounts: repository }));
+    handler = createApiHandler(() => ({
+      accounts: repository,
+      productFeedbacks: createInMemoryProductFeedbackRepository(),
+    }));
   });
 
   test("returns 201 and the new account id", async () => {
@@ -74,7 +78,10 @@ describe("POST /api/v1/sign-up", () => {
         throw new Error("connection refused to db.internal:5432");
       },
     };
-    const failingHandler = createApiHandler(() => ({ accounts: failing }));
+    const failingHandler = createApiHandler(() => ({
+      accounts: failing,
+      productFeedbacks: createInMemoryProductFeedbackRepository(),
+    }));
 
     const response = await postSignUp(
       failingHandler,

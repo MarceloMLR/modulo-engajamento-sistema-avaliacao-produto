@@ -9,11 +9,11 @@ const AVATAR_BACKGROUNDS = ["cdeee4", "b9e4d8", "e3ebe8", "f7e2b5"];
  * email or the name, so no personal data is sent to the external service.
  */
 export function getAvatarUrl(accountId: string): string {
-  const params = new URLSearchParams({
-    seed: accountId,
-    backgroundColor: AVATAR_BACKGROUNDS.join(","),
-  });
-  return `${DICEBEAR_BASE_URL}/${AVATAR_STYLE}/svg?${params.toString()}`;
+  // Built by hand: the API rejects list values whose commas are encoded as %2C,
+  // which is what URLSearchParams would produce.
+  const seed = encodeURIComponent(accountId);
+  const backgrounds = AVATAR_BACKGROUNDS.join(",");
+  return `${DICEBEAR_BASE_URL}/${AVATAR_STYLE}/svg?seed=${seed}&backgroundColor=${backgrounds}`;
 }
 
 /** "Ana Silva" -> "AS"; used as the avatar fallback. */

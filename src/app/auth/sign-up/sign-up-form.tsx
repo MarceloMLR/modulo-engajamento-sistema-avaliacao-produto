@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { CircleAlert, LoaderCircle } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FieldPath, useForm } from "react-hook-form";
 import { PasswordInput } from "@/components/form/password-input";
@@ -176,6 +177,16 @@ export function SignUpForm() {
           </Button>
         </FieldGroup>
       </form>
+
+      <p className="mt-8 text-center text-muted-foreground text-sm">
+        Já tem conta?{" "}
+        <Link
+          href="/auth/sign-in"
+          className="rounded-sm font-semibold text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          Entrar
+        </Link>
+      </p>
     </>
   );
 }

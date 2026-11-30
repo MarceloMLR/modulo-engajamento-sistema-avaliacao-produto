@@ -8,10 +8,26 @@ Stack e decisões de arquitetura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). 
 
 ## Configuração
 1. Instale as dependências: `bun install`
-2. Copie `.env.example` para `.env.local` e preencha `SUPABASE_URL` e `SUPABASE_SECRET_KEY`
-   (a chave secreta fica só no servidor; nunca a exponha no navegador).
-3. Crie a tabela `accounts` executando [supabase/migrations/20261130000000_create_accounts.sql](supabase/migrations/20261130000000_create_accounts.sql)
-   no SQL Editor do Supabase (ou com `supabase db push`, se usar a Supabase CLI).
+2. Copie `.env.example` para `.env.local` e preencha:
+
+   | Variável | Uso |
+   |---|---|
+   | `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | Acesso ao banco, só no servidor (nunca exponha a chave no navegador) |
+   | `SESSION_SECRET` | Assina o cookie de sessão. Obrigatória, com 32+ caracteres: `openssl rand -base64 32` |
+   | `PRODUCTS_ADMIN_TOKEN` | Token exigido por `POST /api/v1/products`. Sem ele, o endpoint responde `503` |
+
+3. Execute as migrations, **nesta ordem**, no SQL Editor do Supabase (ou com `supabase db push`, se usar a Supabase CLI):
+   1. [20261130000000_create_accounts.sql](supabase/migrations/20261130000000_create_accounts.sql)
+   2. [20261201000000_create_products.sql](supabase/migrations/20261201000000_create_products.sql)
+   3. [20261201000100_create_products_feedbacks.sql](supabase/migrations/20261201000100_create_products_feedbacks.sql) (tem chaves estrangeiras para `accounts` e `products`)
+
+## Páginas
+| Rota | O que mostra |
+|---|---|
+| `/` | Produtos com rolagem infinita (público) |
+| `/products/{id}` | Detalhes do produto, avaliações e formulário de nova avaliação (só para quem está logado) |
+| `/auth/sign-up` | Criação de conta |
+| `/auth/sign-in` | Login |
 
 ## Scripts
 | Comando | O que faz |
@@ -24,6 +40,7 @@ Stack e decisões de arquitetura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). 
 
 ## API
 A API usa tRPC em `/api/v1`. Cada procedure vira uma rota (`POST /api/v1/<procedure>`), com o input como JSON no body.
+A exceção é `/api/v1/products`, um Route Handler do Next com `GET` e `POST` no mesmo caminho (no tRPC, um caminho não pode ser query e mutation ao mesmo tempo).
 
 ### `POST /api/v1/sign-up`
 ```json
@@ -35,3 +52,55 @@ A API usa tRPC em `/api/v1`. Cada procedure vira uma rota (`POST /api/v1/<proced
 | `400` | Dados inválidos ou JSON mal formatado. `error.data.fieldErrors` traz os erros por campo |
 | `409` | E-mail já cadastrado |
 | `500` | Erro interno (detalhes só no log do servidor) |
+
+### `POST /api/v1/sign-in`
+```json
+{ "email": "ana@example.com", "password": "..." }
+```
+| Status | Quando |
+|---|---|
+| `200` | Credenciais válidas. Corpo: `{ "result": { "data": { "id", "firstName", "lastName", "email" } } }` e cookie `session` (JWT HS256, `HttpOnly`, `SameSite=Lax`, `Path=/`, 7 dias, `Secure` em produção) |
+| `400` | Dados inválidos ou JSON mal formatado (`error.data.fieldErrors`) |
+| `401` | E-mail inexistente, senha errada ou conta inativa. A mensagem é sempre a mesma: `Email ou senha inválidos` |
+| `500` | Erro interno |
+
+### `GET /api/v1/products?limit=12&cursor=<nextCursor>`
+Público. `limit` vai de 1 a 50 (padrão 12). Para a próxima página, envie em `cursor` o `nextCursor` da resposta anterior.
+
+| Status | Quando |
+|---|---|
+| `200` | `{ "items": [{ "id", "name", "description", "imageUrl", "externalLink", "createdAt" }], "nextCursor": "..." \| null }`. Sem produtos: `{ "items": [], "nextCursor": null }` |
+| `400` | `limit` ou `cursor` inválido (`{ "error": { "message", "fieldErrors" } }`) |
+
+### `POST /api/v1/products`
+Inserção manual de produtos. Exige `Authorization: Bearer <PRODUCTS_ADMIN_TOKEN>`.
+```bash
+curl -X POST http://localhost:3000/api/v1/products \
+  -H "Authorization: Bearer $PRODUCTS_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Fone Aurora","externalLink":"https://example.com/fone","imageUrl":"https://picsum.photos/seed/fone/800/600","description":"Fone sem fio com cancelamento de ruído."}'
+```
+`name` (1 a 120 caracteres) e `externalLink` (URL http/https) são obrigatórios. `imageUrl` (URL http/https) e `description` (até 500 caracteres) são opcionais.
+
+| Status | Quando |
+|---|---|
+| `201` | Criado: `{ "id": "<nanoid>" }` |
+| `400` | Dados inválidos ou JSON mal formatado |
+| `401` | Token ausente ou inválido |
+| `503` | `PRODUCTS_ADMIN_TOKEN` não configurado no servidor |
+| `500` | Erro interno |
+
+### `POST /api/v1/product-feedbacks`
+Exige o cookie de sessão. O autor vem sempre da sessão, nunca do body.
+```json
+{ "productId": "<nanoid>", "score": 4, "comment": "Muito bom, chegou rápido." }
+```
+`score` é um inteiro de 1 a 5, e `comment` tem de 3 a 1000 caracteres.
+
+| Status | Quando |
+|---|---|
+| `201` | Avaliação criada: `{ "result": { "data": { "id": "<nanoid>" } } }` |
+| `400` | Dados inválidos ou JSON mal formatado (`error.data.fieldErrors`) |
+| `401` | Sem sessão válida, ou a conta da sessão não existe mais |
+| `404` | Produto não existe |
+| `500` | Erro interno |

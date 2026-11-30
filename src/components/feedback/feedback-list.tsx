@@ -1,6 +1,6 @@
 import { MessageSquareText } from "lucide-react";
 import { StarRating } from "@/components/rating/star-rating";
-import { getDisplayName } from "@/lib/feedback-avatar";
+import { getDisplayName } from "@/lib/avatar";
 import { formatFullDate, formatRelativeDate } from "@/lib/feedback-date";
 import type { ProductFeedback } from "@/server/product-feedbacks/product-feedback-repository";
 import { AuthorAvatar } from "./author-avatar";

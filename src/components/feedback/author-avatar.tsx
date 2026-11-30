@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getAvatarUrl, getInitials } from "@/lib/feedback-avatar";
+import { getAvatarUrl, getInitials } from "@/lib/avatar";
 
 type AuthorAvatarProps = {
   author: { id: string; firstName: string; lastName: string };

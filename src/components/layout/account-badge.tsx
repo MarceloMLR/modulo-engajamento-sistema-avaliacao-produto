@@ -1,6 +1,6 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getAvatarUrl, getInitials } from "@/lib/avatar";
 import type { Session } from "@/server/auth/session";
-import { getAvatarUrl, getInitials } from "./account-avatar-data";
 
 /**
  * Signed-in person in the header: name and email next to a DiceBear avatar.

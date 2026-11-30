@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { getAvatarUrl, getInitials } from "./account-avatar-data";
+import { getAvatarUrl, getDisplayName, getInitials } from "./avatar";
 
 describe("getAvatarUrl", () => {
   test("uses the DiceBear 10.x SVG endpoint seeded by the account id", () => {
     const url = new URL(getAvatarUrl("V1StGXR8_Z5jdHi6B-myT"));
 
     expect(url.origin).toBe("https://api.dicebear.com");
-    expect(url.pathname).toStartWith("/10.x/");
-    expect(url.pathname).toEndWith("/svg");
+    expect(url.pathname).toMatch(/^\/10\.x\/[a-z-]+\/svg$/);
     expect(url.searchParams.get("seed")).toBe("V1StGXR8_Z5jdHi6B-myT");
   });
 
@@ -22,11 +21,27 @@ describe("getAvatarUrl", () => {
     const url = new URL(getAvatarUrl("a b&c"));
     expect(url.searchParams.get("seed")).toBe("a b&c");
   });
+
+  test("is deterministic", () => {
+    expect(getAvatarUrl("acc_1")).toBe(getAvatarUrl("acc_1"));
+  });
 });
 
 describe("getInitials", () => {
   test("takes the first letter of first and last name", () => {
-    expect(getInitials("Ana", "Silva")).toBe("AS");
+    expect(getInitials("ana", " Silva")).toBe("AS");
     expect(getInitials(" élida ", "ávila")).toBe("ÉÁ");
+  });
+
+  test("falls back to ? when both names are empty", () => {
+    expect(getInitials("", "")).toBe("?");
+  });
+});
+
+describe("getDisplayName", () => {
+  test("joins first and last name, with a fallback", () => {
+    expect(getDisplayName("Ana", "Silva")).toBe("Ana Silva");
+    expect(getDisplayName(" Ana ", "")).toBe("Ana");
+    expect(getDisplayName("", "")).toBe("Pessoa usuária");
   });
 });

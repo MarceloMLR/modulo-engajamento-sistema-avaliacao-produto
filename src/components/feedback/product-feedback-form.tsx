@@ -18,7 +18,7 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { getDisplayName } from "@/lib/feedback-avatar";
+import { getDisplayName } from "@/lib/avatar";
 import { getProductFeedbackErrorMessage } from "@/lib/product-feedback-error-message";
 import { cn } from "@/lib/utils";
 import {

@@ -1,28 +1,22 @@
-import { TRPCError } from "@trpc/server";
-import { signUpSchema } from "@/lib/validation/sign-up";
-import { EmailAlreadyInUseError } from "@/server/accounts/account-repository";
-import { signUp } from "@/server/accounts/sign-up";
-import { createTRPCRouter, publicProcedure } from "./trpc";
+import { authRouter, authSuccessStatus } from "./routers/auth";
+import {
+  productFeedbacksRouter,
+  productFeedbacksSuccessStatus,
+} from "./routers/product-feedbacks";
+import { mergeRouters } from "./trpc";
 
-/** Procedure path that maps to `POST /api/v1/sign-up`. */
-export const SIGN_UP_PATH = "sign-up";
+export { SIGN_UP_PATH } from "./routers/auth";
 
-export const appRouter = createTRPCRouter({
-  [SIGN_UP_PATH]: publicProcedure
-    .input(signUpSchema)
-    .mutation(async ({ input, ctx }) => {
-      try {
-        return await signUp(input, { accounts: ctx.accounts });
-      } catch (error) {
-        if (error instanceof EmailAlreadyInUseError) {
-          throw new TRPCError({
-            code: "CONFLICT",
-            message: "Email is already in use",
-          });
-        }
-        throw error;
-      }
-    }),
-});
+/**
+ * Feature routers are merged flat, so every procedure keeps a top-level path
+ * and maps to `POST /api/v1/<procedure>` (e.g. `sign-up`).
+ */
+export const appRouter = mergeRouters(authRouter, productFeedbacksRouter);
+
+/** Success status per procedure path; procedures not listed respond `200`. */
+export const successStatusByPath: Record<string, number> = {
+  ...authSuccessStatus,
+  ...productFeedbacksSuccessStatus,
+};
 
 export type AppRouter = typeof appRouter;

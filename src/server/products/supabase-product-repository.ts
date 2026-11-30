@@ -1,6 +1,6 @@
 import "server-only";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { decodeProductCursor, encodeProductCursor } from "@/lib/product-cursor";
+import { getSupabaseClient } from "@/server/supabase/client";
 import type { Product, ProductRepository } from "./product-repository";
 
 const PRODUCT_COLUMNS =
@@ -16,26 +16,6 @@ type ProductRow = {
   created_at: string;
   updated_at: string;
 };
-
-let client: SupabaseClient | undefined;
-
-function getSupabaseClient(): SupabaseClient {
-  if (client) return client;
-
-  const url = process.env.SUPABASE_URL;
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secretKey) {
-    throw new Error(
-      "Missing SUPABASE_URL or SUPABASE_SECRET_KEY environment variables",
-    );
-  }
-
-  // Server-side client with the secret key: bypasses RLS, never expose it to the browser.
-  client = createClient(url, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return client;
-}
 
 function toProduct(row: ProductRow): Product {
   return {

@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabaseClient } from "@/server/supabase/client";
 import {
   AuthorNotFoundError,
   type ProductFeedback,
@@ -30,26 +30,6 @@ export type ProductFeedbackRow = {
 };
 
 type DatabaseError = { code?: string; message: string; details?: string };
-
-let client: SupabaseClient | undefined;
-
-function getSupabaseClient(): SupabaseClient {
-  if (client) return client;
-
-  const url = process.env.SUPABASE_URL;
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secretKey) {
-    throw new Error(
-      "Missing SUPABASE_URL or SUPABASE_SECRET_KEY environment variables",
-    );
-  }
-
-  // Server-side client with the secret key: bypasses RLS, never expose it to the browser.
-  client = createClient(url, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return client;
-}
 
 export function mapProductFeedbackRow(
   row: ProductFeedbackRow,

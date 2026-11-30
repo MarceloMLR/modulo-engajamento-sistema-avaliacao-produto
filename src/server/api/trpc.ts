@@ -2,10 +2,12 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import { ZodError, z } from "zod";
 import type { AccountRepository } from "@/server/accounts/account-repository";
 import type { Session } from "@/server/auth/session";
+import type { ProductFeedbackRepository } from "@/server/product-feedbacks/product-feedback-repository";
 
 /** Data access dependencies, injectable so tests can use in-memory doubles. */
 export type Repositories = {
   accounts: AccountRepository;
+  productFeedbacks: ProductFeedbackRepository;
 };
 
 export type Context = Repositories & {

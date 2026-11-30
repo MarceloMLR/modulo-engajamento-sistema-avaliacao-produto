@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createInMemoryAccountRepository } from "@/server/accounts/in-memory-account-repository";
 import type { Session } from "@/server/auth/session";
+import { createInMemoryProductFeedbackRepository } from "@/server/product-feedbacks/in-memory-product-feedback-repository";
 import {
   type Context,
   createCallerFactory,
@@ -15,6 +16,7 @@ const createCaller = createCallerFactory(testRouter);
 
 const contextWith = (session: Session | null): Context => ({
   accounts: createInMemoryAccountRepository(),
+  productFeedbacks: createInMemoryProductFeedbackRepository(),
   req: new Request("http://localhost/api/v1/whoAmI"),
   resHeaders: new Headers(),
   session,

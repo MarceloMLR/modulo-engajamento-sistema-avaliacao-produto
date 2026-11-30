@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import type { AccountRepository } from "@/server/accounts/account-repository";
 import { createInMemoryAccountRepository } from "@/server/accounts/in-memory-account-repository";
 import { readSessionFromRequest } from "@/server/auth/session";
+import { createInMemoryProductFeedbackRepository } from "@/server/product-feedbacks/in-memory-product-feedback-repository";
 import { createApiHandler } from "./handler";
 
 const validBody = {
@@ -31,7 +32,10 @@ describe("POST /api/v1/sign-up", () => {
 
   beforeEach(() => {
     repository = createInMemoryAccountRepository();
-    handler = createApiHandler(() => ({ accounts: repository }));
+    handler = createApiHandler(() => ({
+      accounts: repository,
+      productFeedbacks: createInMemoryProductFeedbackRepository(),
+    }));
   });
 
   test("returns 201 and the new account id", async () => {
@@ -79,7 +83,10 @@ describe("POST /api/v1/sign-up", () => {
         return null;
       },
     };
-    const failingHandler = createApiHandler(() => ({ accounts: failing }));
+    const failingHandler = createApiHandler(() => ({
+      accounts: failing,
+      productFeedbacks: createInMemoryProductFeedbackRepository(),
+    }));
 
     const response = await postSignUp(
       failingHandler,
@@ -122,7 +129,10 @@ describe("POST /api/v1/sign-in", () => {
         active: true,
       },
     ]);
-    handler = createApiHandler(() => ({ accounts: repository }));
+    handler = createApiHandler(() => ({
+      accounts: repository,
+      productFeedbacks: createInMemoryProductFeedbackRepository(),
+    }));
   });
 
   afterEach(() => {
@@ -214,7 +224,10 @@ describe("POST /api/v1/sign-in", () => {
         throw new Error("connection refused to db.internal:5432");
       },
     };
-    const failingHandler = createApiHandler(() => ({ accounts: failing }));
+    const failingHandler = createApiHandler(() => ({
+      accounts: failing,
+      productFeedbacks: createInMemoryProductFeedbackRepository(),
+    }));
 
     const response = await postSignIn(
       JSON.stringify({ email: "ana@example.com", password }),

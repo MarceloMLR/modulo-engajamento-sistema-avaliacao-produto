@@ -10,9 +10,11 @@ import { ProductImage } from "@/components/feedback/product-image";
 import { RatingSummary } from "@/components/feedback/rating-summary";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { fingerprintFeedbacks } from "@/server/product-ai-summaries/feedbacks-fingerprint";
 import { loadProductDetails } from "@/server/product-feedbacks/load-product-details";
 import { createSupabaseProductFeedbackRepository } from "@/server/product-feedbacks/supabase-product-feedback-repository";
 import { getProductRepository } from "@/server/products/get-product-repository";
+import { AiSummary } from "./ai-summary";
 import { FeedbackComposer } from "./feedback-composer";
 
 /** Per-request memo: metadata and the page share one product lookup. */
@@ -27,8 +29,9 @@ export async function generateMetadata({
 }
 
 /**
- * Product details: the product, every review (newest first) and then the
- * review form (signed in) or a sign-in prompt (anonymous).
+ * Product details: the product, the AI summary of the reviews, every review
+ * (newest first) and then the review form (signed in) or a sign-in prompt
+ * (anonymous).
  *
  * With Cache Components, `params` is runtime data, so everything that depends
  * on it streams in behind Suspense; the build only prerenders the skeleton.
@@ -60,6 +63,7 @@ async function ProductDetails({ id }: { id: string }) {
   if (!details) notFound();
 
   const { product, feedbacks, summary } = details;
+  const sourceHash = fingerprintFeedbacks(feedbacks);
   // Request-time clock for relative dates ("há 2 dias").
   await io();
   const now = new Date();
@@ -95,6 +99,16 @@ async function ProductDetails({ id }: { id: string }) {
       </div>
 
       <div className="lg:col-span-7">
+        {feedbacks.length > 0 && (
+          <AiSummary
+            key={sourceHash}
+            product={product}
+            feedbacks={feedbacks}
+            sourceHash={sourceHash}
+            className="mb-10"
+          />
+        )}
+
         <section aria-labelledby="reviews-title">
           <h2
             id="reviews-title"

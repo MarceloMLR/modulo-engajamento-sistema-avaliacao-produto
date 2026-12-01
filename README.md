@@ -20,6 +20,7 @@ Stack e decisões de arquitetura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). 
    1. [20261130000000_create_accounts.sql](supabase/migrations/20261130000000_create_accounts.sql)
    2. [20261201000000_create_products.sql](supabase/migrations/20261201000000_create_products.sql)
    3. [20261201000100_create_products_feedbacks.sql](supabase/migrations/20261201000100_create_products_feedbacks.sql) (tem chaves estrangeiras para `accounts` e `products`)
+   4. [20261201000200_add_products_external_link_unique.sql](supabase/migrations/20261201000200_add_products_external_link_unique.sql) (um produto por link; falha se já houver links repetidos, e o arquivo traz a consulta para encontrá-los)
 
 ## Páginas
 | Rota | O que mostra |
@@ -73,22 +74,37 @@ Público. `limit` vai de 1 a 50 (padrão 12). Para a próxima página, envie em 
 | `400` | `limit` ou `cursor` inválido (`{ "error": { "message", "fieldErrors" } }`) |
 
 ### `POST /api/v1/products`
-Inserção manual de produtos. Exige `Authorization: Bearer <PRODUCTS_ADMIN_TOKEN>`.
+Inserção de produtos em lote. Exige `Authorization: Bearer <PRODUCTS_ADMIN_TOKEN>`. O body é um **array JSON** com 1 a 100 produtos (para um produto só, envie um array com um item).
 ```bash
 curl -X POST http://localhost:3000/api/v1/products \
   -H "Authorization: Bearer $PRODUCTS_ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Fone Aurora","externalLink":"https://example.com/fone","imageUrl":"https://picsum.photos/seed/fone/800/600","description":"Fone sem fio com cancelamento de ruído."}'
+  -d '[{"name":"Fone Aurora","externalLink":"https://example.com/fone","imageUrl":"https://picsum.photos/seed/fone/800/600","description":"Fone sem fio com cancelamento de ruído."}]'
 ```
-`name` (1 a 120 caracteres) e `externalLink` (URL http/https) são obrigatórios. `imageUrl` (URL http/https) e `description` (até 500 caracteres) são opcionais.
+Em cada item, `name` (1 a 255 caracteres) e `externalLink` (URL http/https) são obrigatórios. `imageUrl` (URL http/https) e `description` (até 500 caracteres) são opcionais.
+
+Cada item é tratado de forma independente:
+- **Inválido:** vai para `rejected`, com os erros, e os demais itens seguem normalmente.
+- **Link já cadastrado** (ou repetido antes no mesmo lote): vai para `skipped` e não é inserido de novo. Por isso, reenviar o mesmo lote é seguro.
+- **Válido e novo:** é inserido e vai para `created`. Todos os novos itens são gravados numa única operação.
+
+`index` é a posição do item no array enviado:
+```json
+{
+  "created": [{ "index": 0, "id": "<nanoid>" }],
+  "skipped": [{ "index": 1, "reason": "already_exists" }, { "index": 2, "reason": "duplicate_in_request" }],
+  "rejected": [{ "index": 3, "formErrors": [], "fieldErrors": { "externalLink": ["Informe uma URL http(s) válida"] } }]
+}
+```
 
 | Status | Quando |
 |---|---|
-| `201` | Criado: `{ "id": "<nanoid>" }` |
-| `400` | Dados inválidos ou JSON mal formatado |
+| `201` | Pelo menos um produto foi criado. Corpo no formato acima |
+| `200` | Nenhum produto novo: todos os itens válidos já estavam cadastrados. Corpo no formato acima |
+| `400` | JSON mal formatado, body que não é array, array vazio ou com mais de 100 itens (`{ "error": { "message" } }`), ou nenhum item válido (`{ "error": { "message", "rejected" } }`) |
 | `401` | Token ausente ou inválido |
 | `503` | `PRODUCTS_ADMIN_TOKEN` não configurado no servidor |
-| `500` | Erro interno |
+| `500` | Erro interno (detalhes só no log do servidor). O lote pode ser reenviado: links já gravados são ignorados |
 
 ### `POST /api/v1/product-feedbacks`
 Exige o cookie de sessão. O autor vem sempre da sessão, nunca do body.

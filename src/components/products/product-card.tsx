@@ -51,7 +51,8 @@ export function ProductCard({ product }: { product: ProductSummary }) {
         )}
       </div>
 
-      <h2 className="mt-4 font-semibold text-base leading-snug tracking-[-0.01em]">
+      {/* Long marketplace titles are clamped here; the details page shows them in full. */}
+      <h2 className="mt-4 line-clamp-2 font-semibold text-base leading-snug tracking-[-0.01em]">
         <Link
           href={`/products/${encodeURIComponent(product.id)}`}
           className="outline-none transition-colors after:absolute after:-inset-2 after:rounded-2xl after:content-[''] group-hover:text-primary focus-visible:after:ring-3 focus-visible:after:ring-ring/50"

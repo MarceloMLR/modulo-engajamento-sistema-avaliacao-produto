@@ -1,9 +1,13 @@
 import { z } from "zod";
 import { isValidProductCursor } from "@/lib/product-cursor";
 
-export const PRODUCT_NAME_MAX_LENGTH = 120;
+// Marketplace titles (e.g. Amazon) often go beyond 120 characters.
+export const PRODUCT_NAME_MAX_LENGTH = 255;
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 500;
 export const PRODUCT_URL_MAX_LENGTH = 2048;
+
+/** Maximum number of products in one `POST /api/v1/products` request. */
+export const PRODUCTS_BATCH_MAX = 100;
 
 export const PRODUCTS_PAGE_SIZE_DEFAULT = 12;
 export const PRODUCTS_PAGE_SIZE_MAX = 50;
@@ -22,28 +26,31 @@ const optionalText = <T extends z.ZodType<string>>(schema: T) =>
     .nullish()
     .transform((value) => (value ? value : null));
 
-/** Body of `POST /api/v1/products`. */
-export const createProductSchema = z.object({
-  name: z
-    .string("Informe o nome do produto")
-    .trim()
-    .min(1, "Informe o nome do produto")
-    .max(
-      PRODUCT_NAME_MAX_LENGTH,
-      `Use no máximo ${PRODUCT_NAME_MAX_LENGTH} caracteres`,
-    ),
-  externalLink: httpUrl("Informe uma URL http(s) válida"),
-  imageUrl: optionalText(httpUrl("Informe uma URL http(s) válida")),
-  description: optionalText(
-    z
-      .string("A descrição deve ser um texto")
+/** One item of the `POST /api/v1/products` body (a JSON array). */
+export const createProductSchema = z.object(
+  {
+    name: z
+      .string("Informe o nome do produto")
       .trim()
+      .min(1, "Informe o nome do produto")
       .max(
-        PRODUCT_DESCRIPTION_MAX_LENGTH,
-        `Use no máximo ${PRODUCT_DESCRIPTION_MAX_LENGTH} caracteres`,
+        PRODUCT_NAME_MAX_LENGTH,
+        `Use no máximo ${PRODUCT_NAME_MAX_LENGTH} caracteres`,
       ),
-  ),
-});
+    externalLink: httpUrl("Informe uma URL http(s) válida"),
+    imageUrl: optionalText(httpUrl("Informe uma URL http(s) válida")),
+    description: optionalText(
+      z
+        .string("A descrição deve ser um texto")
+        .trim()
+        .max(
+          PRODUCT_DESCRIPTION_MAX_LENGTH,
+          `Use no máximo ${PRODUCT_DESCRIPTION_MAX_LENGTH} caracteres`,
+        ),
+    ),
+  },
+  "Envie cada produto como um objeto",
+);
 
 export type CreateProductInput = z.output<typeof createProductSchema>;
 

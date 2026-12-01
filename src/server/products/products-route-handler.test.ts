@@ -2,17 +2,24 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createInMemoryProductRepository } from "./in-memory-product-repository";
 import type { ProductRepository } from "./product-repository";
 import { createProductsRouteHandlers } from "./products-route-handler";
-import { buildProducts } from "./test-products";
+import { buildProduct, buildProducts } from "./test-products";
 
 const ADMIN_TOKEN = "test-admin-token-0123456789";
 const URL_BASE = "http://localhost/api/v1/products";
+const NANOID = /^[A-Za-z0-9_-]{21}$/;
 
-const validBody = {
+const validItem = {
   name: "Fone X",
   externalLink: "https://example.com/fone-x",
   imageUrl: "https://images.example.com/fone-x.jpg",
   description: "Fone sem fio.",
 };
+const validBody = [validItem];
+
+const itemFor = (slug: string) => ({
+  name: `Produto ${slug}`,
+  externalLink: `https://example.com/${slug}`,
+});
 
 const failingRepository: ProductRepository = {
   async list() {
@@ -21,7 +28,7 @@ const failingRepository: ProductRepository = {
   async findById() {
     throw new Error("connection refused to db.internal:5432");
   },
-  async create() {
+  async createMany() {
     throw new Error("connection refused to db.internal:5432");
   },
 };
@@ -162,30 +169,126 @@ describe("POST /api/v1/products", () => {
     });
   });
 
-  test("returns 201 with the generated nanoid", async () => {
-    const response = await post(handlers, JSON.stringify(validBody));
+  test("returns 201 with the generated nanoid of each product", async () => {
+    const response = await post(
+      handlers,
+      JSON.stringify([validItem, itemFor("tv")]),
+    );
 
     expect(response.status).toBe(201);
     const json = await response.json();
-    expect(json).toEqual({ id: expect.stringMatching(/^[A-Za-z0-9_-]{21}$/) });
-    expect(repository.products).toHaveLength(1);
-    expect(repository.products[0]).toMatchObject({
-      ...validBody,
-      id: json.id,
+    expect(json).toEqual({
+      created: [
+        { index: 0, id: expect.stringMatching(NANOID) },
+        { index: 1, id: expect.stringMatching(NANOID) },
+      ],
+      skipped: [],
+      rejected: [],
     });
+    expect(repository.products).toHaveLength(2);
+    expect(await repository.findById(json.created[0].id)).toMatchObject(
+      validItem,
+    );
   });
 
   test("accepts only the required fields", async () => {
-    const response = await post(
-      handlers,
-      JSON.stringify({ name: "Fone X", externalLink: validBody.externalLink }),
-    );
+    const response = await post(handlers, JSON.stringify([itemFor("tv")]));
 
     expect(response.status).toBe(201);
     expect(repository.products[0]).toMatchObject({
       imageUrl: null,
       description: null,
     });
+  });
+
+  test("accepts names up to 255 characters", async () => {
+    const response = await post(
+      handlers,
+      JSON.stringify([{ ...itemFor("tv"), name: "a".repeat(255) }]),
+    );
+
+    expect(response.status).toBe(201);
+  });
+
+  test("stores the valid items and reports the invalid ones", async () => {
+    const response = await post(
+      handlers,
+      JSON.stringify([
+        itemFor("a"),
+        { name: "", externalLink: "ftp://example.com", imageUrl: "nope" },
+        itemFor("c"),
+      ]),
+    );
+
+    expect(response.status).toBe(201);
+    const json = await response.json();
+    expect(json.created.map(({ index }: { index: number }) => index)).toEqual([
+      0, 2,
+    ]);
+    expect(json.rejected).toHaveLength(1);
+    expect(json.rejected[0].index).toBe(1);
+    expect(Object.keys(json.rejected[0].fieldErrors).sort()).toEqual([
+      "externalLink",
+      "imageUrl",
+      "name",
+    ]);
+    expect(repository.products).toHaveLength(2);
+  });
+
+  test("skips links that already exist and returns 200 when nothing is new", async () => {
+    repository.products.push(
+      buildProduct({ id: "old", externalLink: itemFor("a").externalLink }),
+    );
+
+    const response = await post(
+      handlers,
+      JSON.stringify([itemFor("a"), itemFor("a")]),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      created: [],
+      skipped: [
+        { index: 0, reason: "already_exists" },
+        { index: 1, reason: "duplicate_in_request" },
+      ],
+      rejected: [],
+    });
+    expect(repository.products).toHaveLength(1);
+  });
+
+  test("can re-send the same batch safely", async () => {
+    const batch = JSON.stringify([itemFor("a"), itemFor("b")]);
+
+    expect((await post(handlers, batch)).status).toBe(201);
+    const again = await post(handlers, batch);
+
+    expect(again.status).toBe(200);
+    expect((await again.json()).skipped).toHaveLength(2);
+    expect(repository.products).toHaveLength(2);
+  });
+
+  test("returns 400 with every item error when no item is valid", async () => {
+    const response = await post(
+      handlers,
+      // n8n payload without mapping `link`/`image` to the API field names.
+      JSON.stringify([{ name: "Fone", link: "https://example.com/fone" }]),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: {
+        message: "No valid products in the request",
+        rejected: [
+          {
+            index: 0,
+            formErrors: [],
+            fieldErrors: { externalLink: ["Informe uma URL http(s) válida"] },
+          },
+        ],
+      },
+    });
+    expect(repository.products).toHaveLength(0);
   });
 
   test("returns 400 for a malformed JSON body", async () => {
@@ -195,24 +298,41 @@ describe("POST /api/v1/products", () => {
     expect(repository.products).toHaveLength(0);
   });
 
-  test("returns 400 with field errors for invalid data", async () => {
-    const response = await post(
-      handlers,
-      JSON.stringify({
-        name: "",
-        externalLink: "ftp://example.com",
-        imageUrl: "nope",
-      }),
-    );
+  test.each([
+    ["a single object", JSON.stringify(validItem)],
+    ["null", "null"],
+  ])("returns 400 when the body is %s", async (_, body) => {
+    const response = await post(handlers, body);
 
     expect(response.status).toBe(400);
-    const { error } = await response.json();
-    expect(Object.keys(error.fieldErrors).sort()).toEqual([
-      "externalLink",
-      "imageUrl",
-      "name",
-    ]);
+    expect((await response.json()).error.message).toBe(
+      "Body must be a JSON array of products",
+    );
     expect(repository.products).toHaveLength(0);
+  });
+
+  test.each([
+    ["empty", 0],
+    ["over the limit", 101],
+  ])("returns 400 when the array is %s", async (_, size) => {
+    const items = Array.from({ length: size }, (_, i) => itemFor(`p${i}`));
+
+    const response = await post(handlers, JSON.stringify(items));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.message).toBe(
+      "Send between 1 and 100 products",
+    );
+    expect(repository.products).toHaveLength(0);
+  });
+
+  test("accepts 100 products in one request", async () => {
+    const items = Array.from({ length: 100 }, (_, i) => itemFor(`p${i}`));
+
+    const response = await post(handlers, JSON.stringify(items));
+
+    expect(response.status).toBe(201);
+    expect(repository.products).toHaveLength(100);
   });
 
   test.each([

@@ -53,16 +53,26 @@ describe("createProductSchema", () => {
     ).toBeNull();
   });
 
-  test("requires a name between 1 and 120 characters", () => {
+  test("requires a name between 1 and 255 characters", () => {
     expect(createErrors({ ...valid, name: "  " }).name).toBeDefined();
     expect(createErrors({ ...valid, name: undefined }).name).toBeDefined();
-    expect(createErrors({ ...valid, name: "a".repeat(121) }).name).toEqual([
-      "Use no máximo 120 caracteres",
+    expect(createErrors({ ...valid, name: "a".repeat(256) }).name).toEqual([
+      "Use no máximo 255 caracteres",
     ]);
     expect(
-      createProductSchema.safeParse({ ...valid, name: "a".repeat(120) })
+      createProductSchema.safeParse({ ...valid, name: "a".repeat(255) })
         .success,
     ).toBe(true);
+  });
+
+  test.each(["texto", null, 42])("rejects %p as a product item", (item) => {
+    const result = createProductSchema.safeParse(item);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(z.flattenError(result.error).formErrors).toEqual([
+        "Envie cada produto como um objeto",
+      ]);
+    }
   });
 
   test.each([

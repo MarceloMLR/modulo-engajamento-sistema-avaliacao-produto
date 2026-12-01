@@ -78,15 +78,28 @@ export function createSupabaseProductRepository(): ProductRepository {
       return data ? toProduct(data) : null;
     },
 
-    async create(product) {
-      const { error } = await getSupabaseClient().from("products").insert({
-        id: product.id,
-        name: product.name,
-        description: product.description,
-        image_url: product.imageUrl,
-        external_link: product.externalLink,
-      });
-      if (error) throw new Error(`Failed to create product: ${error.message}`);
+    async createMany(products) {
+      if (products.length === 0) return [];
+
+      const { data, error } = await getSupabaseClient()
+        .from("products")
+        // `insert ... on conflict (external_link) do nothing`: links already
+        // stored are skipped, and `returning` only lists the inserted rows.
+        .upsert(
+          products.map((product) => ({
+            id: product.id,
+            name: product.name,
+            description: product.description,
+            image_url: product.imageUrl,
+            external_link: product.externalLink,
+          })),
+          { onConflict: "external_link", ignoreDuplicates: true },
+        )
+        .select("id")
+        .overrideTypes<{ id: string }[], { merge: false }>();
+      if (error) throw new Error(`Failed to create products: ${error.message}`);
+
+      return (data ?? []).map((row) => row.id);
     },
   };
 }

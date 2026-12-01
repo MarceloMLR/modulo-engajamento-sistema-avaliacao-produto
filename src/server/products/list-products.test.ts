@@ -102,13 +102,15 @@ describe("listProducts", () => {
     });
 
     const first = await listProducts({ limit: 2 }, { products });
-    await products.create({
-      id: "new",
-      name: "Novo",
-      description: null,
-      imageUrl: null,
-      externalLink: "https://example.com/novo",
-    });
+    await products.createMany([
+      {
+        id: "new",
+        name: "Novo",
+        description: null,
+        imageUrl: null,
+        externalLink: "https://example.com/novo",
+      },
+    ]);
     const second = await listProducts(
       { limit: 2, cursor: first.nextCursor ?? undefined },
       { products },

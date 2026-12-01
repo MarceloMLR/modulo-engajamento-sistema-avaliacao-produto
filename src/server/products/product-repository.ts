@@ -42,5 +42,9 @@ export type ProductPage = {
 export interface ProductRepository {
   list(params: ListProductsParams): Promise<ProductPage>;
   findById(id: string): Promise<Product | null>;
-  create(product: NewProduct): Promise<void>;
+  /**
+   * Inserts the products in a single operation, skipping those whose
+   * `externalLink` is already stored. Returns the ids actually inserted.
+   */
+  createMany(products: NewProduct[]): Promise<string[]>;
 }

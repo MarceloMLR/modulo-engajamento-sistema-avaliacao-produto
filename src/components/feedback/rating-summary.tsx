@@ -7,7 +7,11 @@ import {
 } from "@/lib/product-feedback-summary";
 import { cn } from "@/lib/utils";
 
-/** Average score, total and how the reviews spread across 5 to 1 stars. */
+/**
+ * Average score, total and how the reviews spread across 5 to 1 stars.
+ * Renders nothing without reviews: the review list already shows that empty
+ * state, and an extra "no rating yet" card only made the page taller.
+ */
 export function RatingSummary({
   summary,
   className,
@@ -17,20 +21,7 @@ export function RatingSummary({
 }) {
   const { average, count, distribution } = summary;
 
-  if (average === null) {
-    return (
-      <section
-        aria-label="Resumo das avaliações"
-        className={cn(
-          "flex items-center gap-3 rounded-2xl border border-border bg-card px-5 py-4",
-          className,
-        )}
-      >
-        <StarRating value={0} className="text-star" />
-        <p className="text-muted-foreground text-sm">Ainda sem nota</p>
-      </section>
-    );
-  }
+  if (average === null) return null;
 
   return (
     <section

@@ -11,7 +11,8 @@ export function ProductImage({
   className?: string;
 }) {
   const frame = cn(
-    "aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border",
+    // A bit flatter on wide screens so the column fits common laptop heights.
+    "aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border lg:aspect-[16/10]",
     className,
   );
 

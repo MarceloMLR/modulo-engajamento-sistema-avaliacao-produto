@@ -13,7 +13,7 @@ export default function PlatformLayout({
   return (
     <div className="brand-backdrop flex min-h-dvh flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-6 sm:px-6 sm:pt-12 sm:pb-8">
         {children}
       </main>
     </div>

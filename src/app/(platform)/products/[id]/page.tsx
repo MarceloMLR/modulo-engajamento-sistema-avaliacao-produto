@@ -38,7 +38,7 @@ export default function ProductPage({ params }: PageProps<"/products/[id]">) {
     <>
       <Link
         href="/"
-        className="-ml-1 mb-6 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="-ml-1 mb-4 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <ArrowLeft className="size-4" />
         Todos os produtos
@@ -110,7 +110,7 @@ async function ProductDetails({ id }: { id: string }) {
           <FeedbackList feedbacks={feedbacks} now={now} />
         </section>
 
-        <div className="mt-10">
+        <div className="mt-8">
           <FeedbackComposer productId={product.id} />
         </div>
       </div>

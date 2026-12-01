@@ -15,18 +15,28 @@ Stack e decisões de arquitetura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). 
    | `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | Acesso ao banco, só no servidor (nunca exponha a chave no navegador) |
    | `SESSION_SECRET` | Assina o cookie de sessão. Obrigatória, com 32+ caracteres: `openssl rand -base64 32` |
    | `PRODUCTS_ADMIN_TOKEN` | Token exigido por `POST /api/v1/products`. Sem ele, o endpoint responde `503` |
+   | `OPENAI_API_KEY` | Chave da OpenAI usada pelo agente Mastra que gera o resumo por IA das avaliações. Sem ela, o card do resumo mostra "Não foi possível gerar o resumo agora" e o resto da página funciona normalmente |
+   | `AI_SUMMARY_MODEL` | Opcional. Modelo do resumo no formato `provedor/modelo` do Mastra. Padrão: `openai/gpt-4.1-mini` |
 
 3. Execute as migrations, **nesta ordem**, no SQL Editor do Supabase (ou com `supabase db push`, se usar a Supabase CLI):
    1. [20261130000000_create_accounts.sql](supabase/migrations/20261130000000_create_accounts.sql)
    2. [20261201000000_create_products.sql](supabase/migrations/20261201000000_create_products.sql)
    3. [20261201000100_create_products_feedbacks.sql](supabase/migrations/20261201000100_create_products_feedbacks.sql) (tem chaves estrangeiras para `accounts` e `products`)
    4. [20261201000200_add_products_external_link_unique.sql](supabase/migrations/20261201000200_add_products_external_link_unique.sql) (um produto por link; falha se já houver links repetidos, e o arquivo traz a consulta para encontrá-los)
+   5. [20261201000300_create_products_ai_summaries.sql](supabase/migrations/20261201000300_create_products_ai_summaries.sql) (resumo por IA de cada produto; chave estrangeira para `products`)
 
 ## Páginas
 | Rota | O que mostra |
 |---|---|
 | `/` | Produtos com rolagem infinita (público) |
-| `/products/{id}` | Detalhes do produto, avaliações e formulário de nova avaliação (só para quem está logado) |
+| `/products/{id}` | Detalhes do produto, resumo por IA das avaliações, avaliações e formulário de nova avaliação (só para quem está logado) |
+
+### Resumo por IA
+A página do produto mostra, acima das avaliações, um resumo geral de todos os comentários escrito por um agente do [Mastra](https://mastra.ai/docs/agents/overview) ([src/mastra/agents/product-review-summary-agent.ts](src/mastra/agents/product-review-summary-agent.ts)) com o modelo `openai/gpt-4.1-mini`.
+
+- O resumo fica salvo na tabela `products_ai_summaries`, junto com um hash (SHA-256) das avaliações que o geraram. Enquanto as avaliações e o modelo não mudam, a página reaproveita o resumo salvo e não chama o modelo.
+- Quando entra uma avaliação nova, a próxima visita gera um resumo novo e substitui o anterior. O resumo carrega em streaming (alguns segundos), sem atrasar o produto e a lista de avaliações.
+- Se a geração falhar, a página mostra o último resumo salvo. Se não houver nenhum, mostra um aviso no card. Produtos sem avaliações não exibem o card.
 | `/auth/sign-up` | Criação de conta |
 | `/auth/sign-in` | Login |
 

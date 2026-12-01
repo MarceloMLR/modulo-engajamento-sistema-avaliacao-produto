@@ -38,13 +38,13 @@ export default function SignUpSuccessPage() {
           </p>
 
           <Link
-            href="/auth/sign-up"
+            href="/auth/sign-in"
             className={cn(
               buttonVariants(),
               "mt-7 h-11 w-full font-semibold text-[0.9375rem] hover:bg-primary/90",
             )}
           >
-            Criar outra conta
+            Entrar
           </Link>
         </section>
       </main>

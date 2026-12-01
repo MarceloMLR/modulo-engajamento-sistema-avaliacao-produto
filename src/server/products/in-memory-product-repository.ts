@@ -42,17 +42,30 @@ export function createInMemoryProductRepository(
     async findById(id) {
       return products.find((product) => product.id === id) ?? null;
     },
-    async create(product) {
-      if (products.some((existing) => existing.id === product.id)) {
-        throw new Error(`Duplicate product id: ${product.id}`);
-      }
+    async createMany(newProducts) {
+      // One timestamp per call, like `now()` within a single database statement.
       const timestamp = now().toISOString();
-      products.push({
-        ...product,
-        score: null,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      });
+      const createdIds: string[] = [];
+
+      for (const product of newProducts) {
+        if (products.some((existing) => existing.id === product.id)) {
+          throw new Error(`Duplicate product id: ${product.id}`);
+        }
+        const linkTaken = products.some(
+          (existing) => existing.externalLink === product.externalLink,
+        );
+        if (linkTaken) continue;
+
+        products.push({
+          ...product,
+          score: null,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+        createdIds.push(product.id);
+      }
+
+      return createdIds;
     },
   };
 }

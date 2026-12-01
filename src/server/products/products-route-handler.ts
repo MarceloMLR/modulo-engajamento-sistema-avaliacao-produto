@@ -1,10 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { type ZodError, z } from "zod";
 import {
-  createProductSchema,
   listProductsQuerySchema,
+  PRODUCTS_BATCH_MAX,
 } from "@/lib/validation/product";
-import { createProduct } from "./create-product";
+import { type CreateProductsResult, createProducts } from "./create-products";
 import { listProducts } from "./list-products";
 import type { ProductRepository } from "./product-repository";
 
@@ -20,6 +20,7 @@ type ErrorBody = {
   error: {
     message: string;
     fieldErrors?: Record<string, string[] | undefined>;
+    rejected?: CreateProductsResult["rejected"];
   };
 };
 
@@ -86,7 +87,12 @@ export function createProductsRouteHandlers({
       }
     },
 
-    /** Manual insertion, protected by `Authorization: Bearer <PRODUCTS_ADMIN_TOKEN>`. */
+    /**
+     * Batch insertion, protected by `Authorization: Bearer <PRODUCTS_ADMIN_TOKEN>`.
+     * The body is a JSON array; each item is validated on its own. Responds
+     * `201` when something was created, `200` when every valid item was
+     * skipped, and `400` when no item is valid.
+     */
     async POST(req: Request): Promise<Response> {
       const adminToken = getAdminToken();
       if (!adminToken) {
@@ -111,18 +117,36 @@ export function createProductsRouteHandlers({
         return errorResponse(400, { message: "Malformed JSON body" });
       }
 
-      const input = createProductSchema.safeParse(body);
-      if (!input.success) return validationError(input.error);
+      if (!Array.isArray(body)) {
+        return errorResponse(400, {
+          message: "Body must be a JSON array of products",
+        });
+      }
+      if (body.length === 0 || body.length > PRODUCTS_BATCH_MAX) {
+        return errorResponse(400, {
+          message: `Send between 1 and ${PRODUCTS_BATCH_MAX} products`,
+        });
+      }
 
+      let result: CreateProductsResult;
       try {
-        const result = await createProduct(input.data, {
+        result = await createProducts(body, {
           products: getProducts(),
           generateId,
         });
-        return Response.json(result, { status: 201 });
       } catch (error) {
         return internalError("create", error);
       }
+
+      if (result.rejected.length === body.length) {
+        return errorResponse(400, {
+          message: "No valid products in the request",
+          rejected: result.rejected,
+        });
+      }
+      return Response.json(result, {
+        status: result.created.length > 0 ? 201 : 200,
+      });
     },
   };
 }
